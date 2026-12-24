@@ -1,6 +1,3 @@
-// Package client contains the HTTP client used by market-data-service to forward
-// ticker and order-book reads to the matching engine (the source of truth for
-// those two views).
 package client
 
 import (
@@ -14,7 +11,6 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
-// EngineClient talks to the C++ matching engine over HTTP/JSON.
 type EngineClient struct {
 	baseURL string
 	http    *http.Client
@@ -30,7 +26,6 @@ func NewEngineClient(addr string) *EngineClient {
 	}
 }
 
-// Ticker mirrors the engine's /ticker shape.
 type Ticker struct {
 	Symbol    string `json:"symbol"`
 	LastPrice string `json:"last_price"`
@@ -54,7 +49,6 @@ func (c *EngineClient) Ticker(ctx context.Context, symbol string) (Ticker, error
 	return out, err
 }
 
-// BookSnapshot mirrors the engine's /book shape.
 type BookSnapshot struct {
 	Symbol string     `json:"symbol"`
 	Bids   [][]string `json:"bids"`

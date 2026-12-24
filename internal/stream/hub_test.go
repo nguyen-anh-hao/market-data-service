@@ -94,7 +94,6 @@ func TestHubTickerPollEmitsLiveCandle(t *testing.T) {
 		t.Fatalf("first message type = %q", snap.Type)
 	}
 
-	// Start polling only after the snapshot so it cannot race the first frame.
 	go hub.Run(ctx)
 
 	type candleMessage struct {
@@ -117,7 +116,7 @@ func TestHubTickerPollEmitsLiveCandle(t *testing.T) {
 			t.Fatal(err)
 		}
 		if msg.Type != "candle" {
-			continue // snapshot ticker frames arrive first
+			continue
 		}
 		if msg.Symbol != "AAPL" || msg.Interval != "1m" {
 			t.Fatalf("unexpected candle envelope: %+v", msg)

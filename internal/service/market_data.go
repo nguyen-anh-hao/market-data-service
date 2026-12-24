@@ -1,6 +1,3 @@
-// Package service owns the market-data read model. All business state (tape,
-// current candles, candle history) lives in Redis, so any replica can serve any
-// request and a restart loses nothing. TimescaleDB remains the durable tick log.
 package service
 
 import (
@@ -32,11 +29,8 @@ const (
 	ingestedTTL = 24 * time.Hour
 )
 
-// SupportedIntervals lists the pre-aggregated candle intervals.
 var SupportedIntervals = []string{"1s", "1m", "5m", "1h", "1d"}
 
-// candleScript atomically rolls one interval. KEYS[1] = current-candle hash,
-// KEYS[2] = completed-candle list. ARGV = bucket, price, qty, history limit.
 var candleScript = redis.NewScript(`
 local bucket = tonumber(ARGV[1])
 local price = tonumber(ARGV[2])
@@ -65,7 +59,6 @@ redis.call('HSET', KEYS[1], 'bucket', bucket, 'candle', cjson.encode(c))
 return cjson.encode(c)
 `)
 
-// TradeView is the public, anonymized projection of a trade returned by Tape.
 type TradeView struct {
 	TradeID   uint64 `json:"trade_id"`
 	Symbol    string `json:"symbol"`
@@ -74,8 +67,6 @@ type TradeView struct {
 	Timestamp int64  `json:"timestamp_ns"`
 }
 
-// Update is broadcast over Redis Pub/Sub so every replica's WebSocket clients
-// receive the same trade/candle event regardless of which replica ingested it.
 type Update struct {
 	Symbol   string         `json:"symbol"`
 	Interval string         `json:"interval,omitempty"`
@@ -83,7 +74,6 @@ type Update struct {
 	Candle   *domain.Candle `json:"candle,omitempty"`
 }
 
-// MarketDataService is stateless: Redis is the authoritative read model.
 type MarketDataService struct {
 	ts  *storage.Timescale
 	rdb *redis.Client
@@ -93,8 +83,6 @@ func New(ts *storage.Timescale, rdb *redis.Client) *MarketDataService {
 	return &MarketDataService{ts: ts, rdb: rdb}
 }
 
-// Ingest consumes one executed trade: persist it, append to the tape, roll every
-// candle interval in Redis. It returns false for invalid or duplicate trade ids.
 func (s *MarketDataService) Ingest(ctx context.Context, tr domain.Trade) bool {
 	price, pok := parseFloat(tr.Price)
 	qty, qok := parseFloat(tr.Quantity)
@@ -154,7 +142,6 @@ func (s *MarketDataService) persistTick(ctx context.Context, tr domain.Trade) {
 	}
 }
 
-// PublishUpdate fans a trade/candle update out to all market-data replicas.
 func (s *MarketDataService) PublishUpdate(ctx context.Context, u Update) {
 	if s.rdb == nil {
 		return
@@ -168,7 +155,6 @@ func (s *MarketDataService) PublishUpdate(ctx context.Context, u Update) {
 	}
 }
 
-// SubscribeUpdates receives cross-replica WebSocket updates.
 func (s *MarketDataService) SubscribeUpdates(ctx context.Context) <-chan Update {
 	ch := make(chan Update, 256)
 	if s.rdb == nil {
@@ -201,7 +187,6 @@ func (s *MarketDataService) SubscribeUpdates(ctx context.Context) <-chan Update 
 	return ch
 }
 
-// Tape returns the recent trade tape (ascending), optionally filtered by symbol.
 func (s *MarketDataService) Tape(ctx context.Context, symbol string) []TradeView {
 	if s.rdb == nil {
 		return []TradeView{}
@@ -228,8 +213,6 @@ func (s *MarketDataService) Tape(ctx context.Context, symbol string) []TradeView
 	return out
 }
 
-// Candles returns OHLCV candles for a symbol + interval, ascending, capped to
-// limit (0 = no limit). Unknown intervals fall back to 1m.
 func (s *MarketDataService) Candles(ctx context.Context, symbol, interval string, limit int) []domain.Candle {
 	if s.rdb == nil {
 		return []domain.Candle{}
@@ -254,7 +237,6 @@ func (s *MarketDataService) Candles(ctx context.Context, symbol, interval string
 	return out
 }
 
-// CurrentCandle returns the in-progress candle for a symbol/interval.
 func (s *MarketDataService) CurrentCandle(ctx context.Context, symbol, interval string) (domain.Candle, bool) {
 	if s.rdb == nil {
 		return domain.Candle{}, false

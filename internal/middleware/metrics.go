@@ -1,4 +1,3 @@
-// Package middleware contains process-level HTTP middleware for market-data-service.
 package middleware
 
 import (
@@ -41,7 +40,6 @@ func (r *recorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return r.ResponseWriter.(http.Hijacker).Hijack()
 }
 
-// Metrics records RED metrics for the market-data HTTP/WebSocket surface.
 func Metrics(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

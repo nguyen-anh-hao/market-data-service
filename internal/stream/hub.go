@@ -1,7 +1,3 @@
-// Package stream exposes the public market-data WebSocket stream. One server
-// process polls the matching engine once per subscribed symbol and fans the
-// result out to every client, so browser polling (N clients x M symbols) becomes
-// a single shared set of upstream reads.
 package stream
 
 import (
@@ -38,7 +34,6 @@ const (
 	pingInterval = 30 * time.Second
 )
 
-// Message is the WebSocket wire envelope.
 type Message struct {
 	Type     string      `json:"type"`
 	Symbol   string      `json:"symbol,omitempty"`
@@ -58,7 +53,6 @@ type wsClient struct {
 	channels map[string]struct{}
 }
 
-// Hub tracks connected clients and broadcasts market-data updates.
 type Hub struct {
 	engine      *client.EngineClient
 	svc         *service.MarketDataService
@@ -86,7 +80,6 @@ func NewHub(engine *client.EngineClient, svc *service.MarketDataService, tickerE
 	}
 }
 
-// Handler upgrades GET /ws and keeps the connection registered until it drops.
 func (h *Hub) Handler(w http.ResponseWriter, r *http.Request) {
 	symbols := parseSymbols(r.URL.Query().Get("symbols"))
 	if len(symbols) == 0 {

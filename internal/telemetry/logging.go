@@ -15,14 +15,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// InitLogging configures the process-wide slog default logger with:
-//   - a JSON handler writing to stdout (local/dev fallback)
-//   - an OTLP gRPC log exporter (logs -> otel-collector -> Loki) when endpoint != ""
-//
-// Every record carries service_name + environment; request-scoped records also
-// carry trace_id/span_id (resolved from the request context). The level is read
-// from LOG_LEVEL (debug|info|warn|error, default info) and the environment from
-// APP_ENV (default dev).
 func InitLogging(serviceName, endpoint string) (func(context.Context) error, error) {
 	level := new(slog.LevelVar)
 	level.Set(parseLevel(os.Getenv("LOG_LEVEL")))
@@ -63,8 +55,6 @@ func InitLogging(serviceName, endpoint string) (func(context.Context) error, err
 	return shutdown, setupErr
 }
 
-// newOTLPLogExporter builds an OTLP gRPC log exporter. The endpoint accepts
-// either "host:port" or "http(s)://host:port".
 func newOTLPLogExporter(endpoint string) (*otlploggrpc.Exporter, error) {
 	host := endpoint
 	if i := strings.Index(host, "://"); i >= 0 {
@@ -78,9 +68,6 @@ func newOTLPLogExporter(endpoint string) (*otlploggrpc.Exporter, error) {
 	)
 }
 
-// newStdoutHandler returns a JSON stdout handler that emits the standard fields
-// (timestamp, level, message, service_name, environment) plus trace_id/span_id
-// when a valid span context is present.
 func newStdoutHandler(serviceName, environment string, level slog.Leveler) slog.Handler {
 	json := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: level,
@@ -98,8 +85,6 @@ func newStdoutHandler(serviceName, environment string, level slog.Leveler) slog.
 	return enrichHandler{next: json, serviceName: serviceName, environment: environment}
 }
 
-// enrichHandler stamps every record with service_name, environment and (when the
-// context holds a span) trace_id/span_id.
 type enrichHandler struct {
 	next        slog.Handler
 	serviceName string
@@ -132,7 +117,6 @@ func (h enrichHandler) WithGroup(name string) slog.Handler {
 	return enrichHandler{next: h.next.WithGroup(name), serviceName: h.serviceName, environment: h.environment}
 }
 
-// parseLevel maps a LOG_LEVEL string to a slog.Level, defaulting to info.
 func parseLevel(s string) slog.Level {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "debug":
@@ -146,7 +130,6 @@ func parseLevel(s string) slog.Level {
 	}
 }
 
-// envOr returns v, or fallback when v is empty.
 func envOr(v, fallback string) string {
 	if v == "" {
 		return fallback
@@ -154,7 +137,6 @@ func envOr(v, fallback string) string {
 	return v
 }
 
-// multiHandler fans a log record out to several slog.Handlers.
 type multiHandler struct {
 	handlers []slog.Handler
 }

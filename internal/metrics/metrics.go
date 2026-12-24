@@ -1,5 +1,3 @@
-// Package metrics exposes a minimal Prometheus-compatible /metrics endpoint
-// using the text exposition format (0.0.4) with zero external dependencies.
 package metrics
 
 import (
@@ -11,7 +9,6 @@ import (
 	"sync"
 )
 
-// Default is the process-wide registry used by the services.
 var Default = New()
 
 type Registry struct {
@@ -49,8 +46,6 @@ func (c *Counter) Inc(labels ...string) {
 	c.Add(1, labels...)
 }
 
-// Add increments the counter by delta. Useful for bulk updates where the
-// upstream system already provides a delta (for example GC cycle counts).
 func (c *Counter) Add(delta float64, labels ...string) {
 	k := strings.Join(labels, "\x00")
 	c.mu.Lock()
@@ -90,7 +85,7 @@ func (h *Histogram) Observe(v float64, labels ...string) {
 			h.counts[k][i]++
 		}
 	}
-	h.counts[k][len(h.buckets)]++ // +Inf (total)
+	h.counts[k][len(h.buckets)]++
 	h.sums[k] += v
 	h.mu.Unlock()
 }
@@ -118,7 +113,6 @@ func (g *Gauge) Set(v float64, labels ...string) {
 	g.mu.Unlock()
 }
 
-// Add adds delta to the gauge. It is used for in-flight counters.
 func (g *Gauge) Add(delta float64, labels ...string) {
 	k := strings.Join(labels, "\x00")
 	g.mu.Lock()
@@ -140,7 +134,6 @@ func (g *Gauge) write(b *strings.Builder) {
 	}
 }
 
-// Handler serves the text exposition format.
 func (r *Registry) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")

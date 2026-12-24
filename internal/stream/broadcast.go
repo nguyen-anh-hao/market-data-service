@@ -13,8 +13,6 @@ import (
 	"github.com/nguyen-anh-hao/market-data-service/internal/service"
 )
 
-// Run polls tickers for the union of subscribed symbols and broadcasts them.
-// It is a single upstream poller regardless of how many browsers are connected.
 func (h *Hub) Run(ctx context.Context) {
 	ticker := time.NewTicker(h.tickerEvery)
 	defer ticker.Stop()
@@ -78,7 +76,6 @@ func (h *Hub) tickerSymbols() []string {
 	return out
 }
 
-// BroadcastTrade publishes an anonymized trade to trade/candle subscribers.
 func (h *Hub) BroadcastTrade(tr domain.Trade) {
 	h.BroadcastTradeView(service.TradeView{
 		TradeID: tr.TradeID, Symbol: tr.Symbol, Price: tr.Price,
@@ -86,28 +83,21 @@ func (h *Hub) BroadcastTrade(tr domain.Trade) {
 	})
 }
 
-// BroadcastTradeView publishes an already-anonymized trade view.
 func (h *Hub) BroadcastTradeView(tv service.TradeView) {
 	h.broadcast("trade", tv.Symbol, "", tv)
 }
 
-// BroadcastCandle publishes the in-progress candle for chart subscribers.
-// For 1m candles it is merged with the ticker-derived state first, so a poller
-// candle and a NATS trade candle cannot overwrite each other's high/low.
 func (h *Hub) BroadcastCandle(symbol, interval string, c domain.Candle) {
 	if interval == "1m" {
 		merged, ok := h.rememberCandle(symbol, c)
 		if !ok {
-			return // stale: the live state is already on a newer bucket
+			return
 		}
 		c = merged
 	}
 	h.broadcast("candle", symbol, interval, c)
 }
 
-// observeTicker folds a polled last price into the live 1m candle. The matching
-// engine's last price only changes when a trade happens, so this is still a
-// trade-priced candle; it covers the gap before/without a NATS candle event.
 func (h *Hub) observeTicker(symbol string, t client.Ticker) {
 	price, err := strconv.ParseFloat(t.LastPrice, 64)
 	if err != nil || price <= 0 {
@@ -130,7 +120,6 @@ func (h *Hub) observeTicker(symbol string, t client.Ticker) {
 	if !ok || bucket > prev.Ts {
 		cur = domain.Candle{Ts: bucket, Open: price, High: price, Low: price, Close: price}
 	} else {
-		// Same bucket (or a server clock slightly ahead of the browser).
 		cur = prev
 		cur.High = math.Max(cur.High, price)
 		cur.Low = math.Min(cur.Low, price)
@@ -140,7 +129,6 @@ func (h *Hub) observeTicker(symbol string, t client.Ticker) {
 	changed := !ok || cur.Ts != prev.Ts || cur.Close != prev.Close
 	h.liveMu.Unlock()
 
-	// Polls repeat the same price twice per second; only fan out real changes.
 	if changed {
 		wsTickerCandles.Inc(symbol)
 		h.broadcast("candle", symbol, "1m", cur)
@@ -169,7 +157,6 @@ func (h *Hub) rememberCandle(symbol string, c domain.Candle) (domain.Candle, boo
 	return c, true
 }
 
-// liveCandle returns the ticker-derived current bar, if any.
 func (h *Hub) liveCandle(symbol string) (domain.Candle, bool) {
 	h.liveMu.Lock()
 	c, ok := h.liveCandles[symbol]
@@ -195,8 +182,6 @@ func (h *Hub) broadcast(msgType, symbol, interval string, data interface{}) {
 	}
 }
 
-// snapshotMessage builds the initial state: current tickers plus 1m candles so
-// a newly connected chart can render immediately.
 func (h *Hub) snapshotMessage(ctx context.Context, symbols map[string]struct{}) ([]byte, error) {
 	snap := snapshot{Tickers: make([]client.Ticker, 0, len(symbols)), Candles: map[string][]domain.Candle{}}
 	for symbol := range symbols {
@@ -215,8 +200,6 @@ func (h *Hub) snapshotMessage(ctx context.Context, symbols map[string]struct{}) 
 			case len(candles) == 0 || live.Ts > candles[len(candles)-1].Ts:
 				candles = append(candles, live)
 			case live.Ts == candles[len(candles)-1].Ts:
-				// Keep the authoritative open/volume and fold in the latest
-				// ticker-priced close/high/low.
 				last := candles[len(candles)-1]
 				last.High = math.Max(last.High, live.High)
 				last.Low = math.Min(last.Low, live.Low)
@@ -239,7 +222,6 @@ func (h *Hub) snapshotMessage(ctx context.Context, symbols map[string]struct{}) 
 	return encode(Message{Type: "snapshot", Data: snap}), nil
 }
 
-// LogStats emits a compact connection count line (useful in Loki).
 func (h *Hub) LogStats() {
 	h.mu.RLock()
 	n := len(h.clients)

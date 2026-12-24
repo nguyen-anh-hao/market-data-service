@@ -1,6 +1,3 @@
-// Package handler exposes the market-data service over HTTP/JSON. The response
-// shapes intentionally match the gateway's previous market-data endpoints so the
-// gateway can proxy them without transforming the payload.
 package handler
 
 import (
@@ -13,14 +10,12 @@ import (
 	"github.com/nguyen-anh-hao/market-data-service/internal/stream"
 )
 
-// Handler holds the read model, the engine client and the WebSocket hub.
 type Handler struct {
 	svc    *service.MarketDataService
 	engine *client.EngineClient
 	hub    *stream.Hub
 }
 
-// New wires the HTTP routes.
 func New(svc *service.MarketDataService, engine *client.EngineClient, hub *stream.Hub) http.Handler {
 	h := &Handler{svc: svc, engine: engine, hub: hub}
 	mux := http.NewServeMux()
@@ -33,7 +28,6 @@ func New(svc *service.MarketDataService, engine *client.EngineClient, hub *strea
 	return mux
 }
 
-// ticker forwards to the matching engine (source of truth for last/bid/ask).
 func (h *Handler) ticker(w http.ResponseWriter, r *http.Request) {
 	symbol := r.URL.Query().Get("symbol")
 	t, err := h.engine.Ticker(r.Context(), symbol)
@@ -44,7 +38,6 @@ func (h *Handler) ticker(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{"ticker": t})
 }
 
-// orderBook forwards to the matching engine (L2 snapshot).
 func (h *Handler) orderBook(w http.ResponseWriter, r *http.Request) {
 	symbol := r.URL.Query().Get("symbol")
 	depth, _ := strconv.ParseUint(r.URL.Query().Get("depth"), 10, 32)
@@ -56,13 +49,11 @@ func (h *Handler) orderBook(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, book)
 }
 
-// tradesTape returns the public anonymized recent trade tape.
 func (h *Handler) tradesTape(w http.ResponseWriter, r *http.Request) {
 	symbol := r.URL.Query().Get("symbol")
 	writeJSON(w, http.StatusOK, map[string]interface{}{"trades": h.svc.Tape(r.Context(), symbol)})
 }
 
-// ohlcv returns pre-aggregated OHLCV candles.
 func (h *Handler) ohlcv(w http.ResponseWriter, r *http.Request) {
 	symbol := r.URL.Query().Get("symbol")
 	interval := r.URL.Query().Get("interval")

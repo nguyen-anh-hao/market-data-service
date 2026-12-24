@@ -1,9 +1,5 @@
-// Package domain defines the market-data read model: the raw trade wire contract
-// and the aggregated OHLCV candle.
 package domain
 
-// Trade is the wire contract for an executed trade received from the NATS
-// message bus. Field names mirror order-service/internal/eventbus.TradeEvent.
 type Trade struct {
 	TradeID        uint64 `json:"trade_id"`
 	Symbol         string `json:"symbol"`

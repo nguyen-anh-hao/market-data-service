@@ -1,5 +1,3 @@
-// Package storage contains the TimescaleDB wiring for the raw, append-only tick
-// store owned by market-data-service.
 package storage
 
 import (
@@ -11,13 +9,10 @@ import (
 	"github.com/nguyen-anh-hao/market-data-service/internal/domain"
 )
 
-// Timescale wraps a pgx pool pointed at the TimescaleDB market_data database.
 type Timescale struct {
 	pool *pgxpool.Pool
 }
 
-// NewTimescale connects to TIMESCALE_DSN. A blank DSN returns a nil store so the
-// service remains runnable standalone (ticks are simply dropped).
 func NewTimescale(ctx context.Context, dsn string) (*Timescale, error) {
 	if dsn == "" {
 		return nil, nil
@@ -51,7 +46,6 @@ func (t *Timescale) Insert(ctx context.Context, tr domain.Trade) error {
 	return err
 }
 
-// Close releases the underlying pool.
 func (t *Timescale) Close() {
 	if t != nil && t.pool != nil {
 		t.pool.Close()

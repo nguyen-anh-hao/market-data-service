@@ -42,7 +42,6 @@ func envInt(key string, def int) int {
 func main() {
 	ctx := context.Background()
 
-	// Durable raw tick store (TimescaleDB). Nil/error keeps the service runnable.
 	ts, err := storage.NewTimescale(ctx, env("TIMESCALE_DSN", ""))
 	if err != nil {
 		slog.Warn("timescale unavailable, running without durable ticks", "err", err)
@@ -84,7 +83,6 @@ func main() {
 		}
 	}()
 
-	// Consume trade events from order-service via NATS JetStream.
 	sub := eventbus.NewSubscriber(env("NATS_ADDR", ""), func(tr domain.Trade) {
 		if !svc.Ingest(context.Background(), tr) {
 			return
@@ -102,7 +100,6 @@ func main() {
 	})
 	sub.Start()
 
-	// 1. Structured logging (slog -> OTLP gRPC -> Loki, plus JSON stdout).
 	logShutdown, err := telemetry.InitLogging(env("OTEL_SERVICE_NAME", "market-data-service"), env("OTEL_EXPORTER_OTLP_ENDPOINT", ""))
 	if err != nil {
 		slog.Warn("OTLP logging disabled", "err", err)
@@ -110,7 +107,6 @@ func main() {
 	}
 	defer func() { _ = logShutdown(context.Background()) }()
 
-	// 2. OpenTelemetry tracing (OTLP -> collector -> Jaeger).
 	tpShutdown, err := telemetry.Init(env("OTEL_SERVICE_NAME", "market-data-service"), env("OTEL_EXPORTER_OTLP_ENDPOINT", ""))
 	if err != nil {
 		slog.Warn("tracing disabled", "err", err)

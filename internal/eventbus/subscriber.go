@@ -1,5 +1,3 @@
-// Package eventbus subscribes the market-data service to trade events published
-// by order-service over NATS JetStream.
 package eventbus
 
 import (
@@ -13,27 +11,20 @@ import (
 )
 
 const (
-	// StreamName is the JetStream stream holding trade events.
 	StreamName = "TRADES"
-	// TradeSubject is the subject the gateway publishes executed trades to.
 	TradeSubject = "market.trades.executed"
-	// DurableName is the durable consumer name so replays resume from the last
-	// acknowledged message after a restart.
 	DurableName = "market-data-service"
 )
 
-// Subscriber consumes trade events and forwards them to onTrade.
 type Subscriber struct {
 	addr    string
 	onTrade func(domain.Trade)
 }
 
-// NewSubscriber builds a subscriber. onTrade is invoked for every trade event.
 func NewSubscriber(addr string, onTrade func(domain.Trade)) *Subscriber {
 	return &Subscriber{addr: addr, onTrade: onTrade}
 }
 
-// Start begins the connect + subscribe loop on a background goroutine.
 func (s *Subscriber) Start() {
 	if s.addr == "" {
 		slog.Warn("eventbus: NATS_ADDR unset, market data subscription disabled; live candles fall back to ticker polling")

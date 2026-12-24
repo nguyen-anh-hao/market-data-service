@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// Go runtime metrics are intentionally exposed from the same dependency-free
-// registry as the business metrics. They give every Go service the same
-// goroutine/heap/GC view without pulling in the official Prometheus client.
 var (
 	goGoroutines = Default.Gauge(
 		"go_goroutines", "Number of goroutines that currently exist.")
